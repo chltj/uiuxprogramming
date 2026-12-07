@@ -159,6 +159,50 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // ----- 13주차: 작성 상태 임시 저장 공통 함수 -----
+  // sessionStorage: 같은 탭에서 새로고침해도 남고, 탭을 닫으면 사라지는 저장소
+  function saveDraft(key, data) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ data, savedAt: Date.now() }));
+      return true;
+    } catch (e) {
+      return false; // 저장소를 쓸 수 없는 환경(사생활 보호 모드 등)에서는 저장만 건너뜀
+    }
+  }
+
+  function loadDraft(key) {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(key));
+      return draft && draft.data ? draft : null;
+    } catch (e) {
+      return null; // 손상된 값은 복구하지 않음
+    }
+  }
+
+  function clearDraft(key) {
+    try {
+      sessionStorage.removeItem(key);
+    } catch (e) { /* 저장소 접근 불가 시 무시 */ }
+  }
+
+  function formatDraftTime(time) {
+    return new Date(time).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function showDraftNotice(notice, message) {
+    notice.querySelector('.draft-message').textContent = message;
+    notice.hidden = false;
+  }
+
+  // 작성 중 상태 표시줄: 임시 저장 시각 / 삭제 안내
+  function setDraftStatus(statusEl, text) {
+    statusEl.textContent = text;
+  }
+
+  function draftSavedText(time) {
+    return `✓ 작성 내용이 이 탭에 임시 저장되었습니다 (${formatDraftTime(time)}). 탭을 닫으면 사라집니다.`;
+  }
+
   // 페이지 안의 모든 탭·아코디언을 같은 함수로 초기화
   document.querySelectorAll('[data-tabs]').forEach(initTabs);
   document.querySelectorAll('[data-accordion]').forEach(initAccordion);
@@ -208,7 +252,8 @@ document.addEventListener('DOMContentLoaded', function () {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   // 단계 이동 및 화면 갱신 함수
-  function goToStep(targetStep) {
+  // options.restore: 새로고침 후 복구할 때는 스크롤·초점을 옮기지 않음
+  function goToStep(targetStep, options = {}) {
     flowState.currentStep = targetStep;
 
     // 단계별 섹션 노출 토글
@@ -244,6 +289,10 @@ document.addEventListener('DOMContentLoaded', function () {
       summaryName.textContent = flowState.name;
       summaryEmail.textContent = flowState.email;
     }
+
+    // 13주차: 단계가 바뀔 때마다 진행 단계까지 임시 저장
+    saveFlowDraft();
+    if (options.restore) return;
 
     // 모바일 등에서 단계 전환 시 폼 상단으로 부드럽게 스크롤
     document.getElementById('matching-flow').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -355,11 +404,16 @@ document.addEventListener('DOMContentLoaded', function () {
     flowState.submitted = true;
     unlockRecommend();
 
+    // 13주차: 최종 접수에 성공했으므로 임시 저장값 삭제
+    clearDraft(FLOW_DRAFT_KEY);
+    flowDraftNotice.hidden = true;
+    setDraftStatus(flowDraftStatus, '✓ 신청이 접수되어 임시 저장했던 작성 내용을 삭제했습니다.');
+
     goToStep(4);
   });
 
 
-  btnRestartFlow.addEventListener('click', function () {
+  function resetFlow() {
     // 1. 상태 모델 초기화
     flowState.currentStep = 1;
     flowState.position = '';
@@ -380,10 +434,85 @@ document.addEventListener('DOMContentLoaded', function () {
     // 추천 프로젝트 / 참여 요청 상태도 함께 초기화
     flowState.submitted = false;
     resetRecommend();
-
+    markInvalid([flowPosition, flowCategory, flowName, flowEmail], []);
 
     goToStep(1);
+    // 13주차: 처음부터 다시 시작하면 임시 저장값도 삭제
+    clearDraft(FLOW_DRAFT_KEY);
+    flowDraftNotice.hidden = true;
+    setDraftStatus(flowDraftStatus, '');
+  }
+
+  btnRestartFlow.addEventListener('click', resetFlow);
+
+  // =========================================================
+  // 13주차: 매칭 신청 작성 상태 복구 (입력값 · 선택값 · 진행 단계)
+  // =========================================================
+  const FLOW_DRAFT_KEY = 'devbridge-draft-matching';
+  const flowDraftNotice = document.getElementById('flow-draft-notice');
+  const flowDraftStatus = document.getElementById('flow-draft-status');
+  const STEP_NAMES = ['1단계(분야 선택)', '2단계(정보 입력)', '3단계(정보 확인)'];
+
+  function saveFlowDraft() {
+    // 접수 완료 화면(4단계)은 임시 저장 대상이 아님
+    if (flowState.submitted || flowState.currentStep === 4) return;
+    const data = {
+      step: flowState.currentStep,
+      position: flowPosition.value,
+      category: flowCategory.value,
+      name: flowName.value,
+      email: flowEmail.value
+    };
+    const isEmpty = data.step === 1 && !data.position && !data.category && !data.name.trim() && !data.email.trim();
+    if (isEmpty) {
+      clearDraft(FLOW_DRAFT_KEY);
+      setDraftStatus(flowDraftStatus, '');
+      return;
+    }
+    if (saveDraft(FLOW_DRAFT_KEY, data)) setDraftStatus(flowDraftStatus, draftSavedText(Date.now()));
+  }
+
+  function restoreFlowDraft() {
+    const draft = loadDraft(FLOW_DRAFT_KEY);
+    if (!draft) return;
+    const data = draft.data;
+
+    flowPosition.value = data.position || '';
+    flowCategory.value = data.category || '';
+    flowName.value = data.name || '';
+    flowEmail.value = data.email || '';
+
+    // 저장된 단계라도 앞 단계 값이 올바를 때만 그 단계로 복구 (잘못된 값으로 건너뛰지 않음)
+    let step = 1;
+    if (flowPosition.value && flowCategory.value) {
+      flowState.position = flowPosition.value;
+      flowState.category = flowCategory.value;
+      step = 2;
+    }
+    if (step === 2 && data.step >= 3 && flowName.value.trim() && emailRegex.test(flowEmail.value.trim())) {
+      flowState.name = flowName.value.trim();
+      flowState.email = flowEmail.value.trim();
+      step = 3;
+    }
+    step = Math.min(step, Number(data.step) || 1);
+
+    goToStep(step, { restore: true });
+    showDraftNotice(flowDraftNotice, `새로고침 전에 작성하던 매칭 신청을 복구했습니다. ${STEP_NAMES[step - 1]}부터 이어서 진행하세요. (${formatDraftTime(draft.savedAt)} 저장)`);
+    setDraftStatus(flowDraftStatus, draftSavedText(draft.savedAt));
+  }
+
+  // 입력하거나 선택할 때마다 임시 저장
+  document.getElementById('matching-flow').addEventListener('input', saveFlowDraft);
+  document.getElementById('matching-flow').addEventListener('change', saveFlowDraft);
+
+  document.getElementById('btn-flow-draft-reset').addEventListener('click', resetFlow);
+  document.getElementById('btn-flow-draft-hide').addEventListener('click', function () {
+    flowDraftNotice.hidden = true;
+    const heading = wizardSteps[flowState.currentStep - 1].querySelector('h3');
+    if (heading) heading.focus();
   });
+
+  restoreFlowDraft();
 
 
   // =========================================================
@@ -1205,6 +1334,11 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
 
+      // 13주차: 최종 저장에 성공했으므로 임시 저장값 삭제
+      clearDraft(RECRUIT_DRAFT_KEY);
+      recruitDraftNotice.hidden = true;
+      setDraftStatus(recruitDraftStatus, '✓ 공고가 등록되어 임시 저장했던 작성 내용을 삭제했습니다.');
+
       // 5) 성공: 완료 안내 + 등록 내용 요약
       const info = describeRecruit(post);
       renderSummaryRows(recruitResultTable, info);
@@ -1217,10 +1351,16 @@ document.addEventListener('DOMContentLoaded', function () {
     }, 1200);
   });
 
-  btnRecruitReset.addEventListener('click', function () {
+  // 13주차: [다시 작성] / 복구 안내의 [처음부터 다시 작성] → 폼과 임시 저장값 함께 초기화
+  function restartRecruitDraft() {
     resetRecruitForm();
+    clearDraft(RECRUIT_DRAFT_KEY);
+    recruitDraftNotice.hidden = true;
+    setDraftStatus(recruitDraftStatus, '');
     recruitFields.title.input.focus();
-  });
+  }
+
+  btnRecruitReset.addEventListener('click', restartRecruitDraft);
 
   btnRecruitNew.addEventListener('click', function () {
     resetRecruitForm();
@@ -1295,8 +1435,86 @@ document.addEventListener('DOMContentLoaded', function () {
     setRecruitFilter('전체');
   });
 
+  // =========================================================
+  // 13주차: 모집 공고 작성 상태 복구 (입력값 · 선택값 · 조건부 입력)
+  // =========================================================
+  const RECRUIT_DRAFT_KEY = 'devbridge-draft-recruit';
+  const recruitDraftNotice = document.getElementById('recruit-draft-notice');
+  const recruitDraftStatus = document.getElementById('recruit-draft-status');
+
+  function getRecruitDraftData() {
+    return {
+      title: recruitFields.title.input.value,
+      category: recruitFields.category.input.value,
+      positions: Array.from(recruitForm.querySelectorAll('input[name="positions"]:checked')).map(box => box.value),
+      mode: recruitForm.querySelector('input[name="mode"]:checked').value,
+      region: recruitRegion.value,
+      meeting: recruitMeeting.value,
+      useDeadline: recruitUseDeadline.checked,
+      deadline: recruitDeadline.value,
+      intro: recruitFields.intro.input.value,
+      email: recruitFields.email.input.value
+    };
+  }
+
+  function saveRecruitDraft() {
+    const data = getRecruitDraftData();
+    const isEmpty = !data.title.trim() && !data.category && data.positions.length === 0 && data.mode === '온라인' &&
+      !data.region.trim() && !data.meeting && !data.useDeadline && !data.deadline && !data.intro.trim() && !data.email.trim();
+    if (isEmpty) {
+      clearDraft(RECRUIT_DRAFT_KEY);
+      setDraftStatus(recruitDraftStatus, '');
+      return;
+    }
+    if (saveDraft(RECRUIT_DRAFT_KEY, data)) setDraftStatus(recruitDraftStatus, draftSavedText(Date.now()));
+  }
+
+  function restoreRecruitDraft() {
+    const draft = loadDraft(RECRUIT_DRAFT_KEY);
+    if (!draft) return;
+    const data = draft.data;
+
+    recruitFields.title.input.value = data.title || '';
+    recruitFields.category.input.value = data.category || '';
+    recruitForm.querySelectorAll('input[name="positions"]').forEach(box => {
+      box.checked = Array.isArray(data.positions) && data.positions.includes(box.value);
+    });
+    const modeRadio = recruitForm.querySelector(`input[name="mode"][value="${data.mode}"]`);
+    if (modeRadio) modeRadio.checked = true;
+    recruitUseDeadline.checked = Boolean(data.useDeadline);
+    updateConditionalAreas(); // 진행 방식 / 마감일 선택에 맞춰 조건부 입력칸 다시 표시
+    recruitRegion.value = data.region || '';
+    recruitMeeting.value = data.meeting || '';
+    recruitDeadline.value = data.deadline || '';
+    recruitFields.intro.input.value = data.intro || '';
+    recruitFields.email.input.value = data.email || '';
+
+    // 값이 있는 항목은 작성 중이던 때처럼 충족/오류 상태를 바로 보여 줌
+    Object.keys(recruitFields).forEach(name => {
+      const value = getFieldValue(name);
+      const hasValue = Array.isArray(value) ? value.length > 0 : value !== '';
+      if (isFieldActive(name) && hasValue) shownFields.add(name);
+      renderField(name);
+    });
+
+    const filled = Object.keys(recruitFields).filter(name => isFieldActive(name) && !recruitFields[name].validate(getFieldValue(name))).length;
+    const total = Object.keys(recruitFields).filter(isFieldActive).length;
+    showDraftNotice(recruitDraftNotice, `새로고침 전에 작성하던 모집 공고를 복구했습니다. 필수 항목 ${total}개 중 ${filled}개가 입력되어 있습니다. (${formatDraftTime(draft.savedAt)} 저장)`);
+    setDraftStatus(recruitDraftStatus, draftSavedText(draft.savedAt));
+  }
+
+  recruitForm.addEventListener('input', saveRecruitDraft);
+  recruitForm.addEventListener('change', saveRecruitDraft);
+
+  document.getElementById('btn-recruit-draft-reset').addEventListener('click', restartRecruitDraft);
+  document.getElementById('btn-recruit-draft-hide').addEventListener('click', function () {
+    recruitDraftNotice.hidden = true;
+    recruitFields.title.input.focus();
+  });
+
   // 초기 상태
   resetRecruitForm();
+  restoreRecruitDraft();
   renderRecruitList();
 
 
