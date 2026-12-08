@@ -301,7 +301,7 @@ p {
   border: 1px solid #bee3f8;
 }
 
-/* 기말: 첫 화면 역할별 시작 버튼 */
+/* 14주차: 첫 화면 역할별 시작 버튼 */
 .hero-guide {
   margin: 18px 0 10px;
   color: #2d3748;
@@ -1310,7 +1310,7 @@ footer {
 
 /* 상태 문구(펼치기/접기) + 기호(＋/−)로 열림 여부 표시 */
 .accordion-title {
-  word-break: keep-all; /* 기말: 좁은 화면에서 낱말 중간 줄바꿈 방지 */
+  word-break: keep-all; /* 14주차: 좁은 화면에서 낱말 중간 줄바꿈 방지 */
 }
 
 .accordion-state {
@@ -1671,7 +1671,7 @@ body.modal-open {
     padding: 0;
   }
 
-  /* 기말: 단계 이름을 키우고 한 줄로 표시 (선은 남는 공간만 차지) */
+  /* 14주차: 단계 이름을 키우고 한 줄로 표시 (선은 남는 공간만 차지) */
   .step-indicator {
     flex: 0 0 auto;
   }

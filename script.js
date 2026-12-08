@@ -1360,7 +1360,7 @@ document.addEventListener('DOMContentLoaded', function () {
     recruitFields.title.input.focus();
   }
 
-  // 기말: 실수로 누르면 작성 내용이 모두 사라지므로, 입력한 내용이 있으면 확인 창을 먼저 띄움
+  // 14주차: 실수로 누르면 작성 내용이 모두 사라지므로, 입력한 내용이 있으면 확인 창을 먼저 띄움
   const modalReset = document.getElementById('modal-reset');
 
   function countFilledRecruitFields() {
