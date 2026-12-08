@@ -37,6 +37,18 @@
     <section id="hero">
       <h1>DevBridge (데브브릿지)</h1>
       <p><strong>아이디어를 현실로 만드는, 개발자와 팀원을 잇는 가장 스마트한 매칭 플랫폼</strong></p>
+      <!-- 기말: 첫 화면에서 바로 핵심 기능으로 이동 (역할별 시작 버튼) -->
+      <p class="hero-guide">어떤 목적으로 방문하셨나요?</p>
+      <div class="hero-actions">
+        <a href="#matching-flow" class="btn primary-btn hero-btn">
+          <span class="hero-btn-role">프로젝트에 참여하고 싶은 개발자</span>
+          <span class="hero-btn-label">매칭 신청하기 →</span>
+        </a>
+        <a href="#recruit" class="btn hero-btn hero-btn-outline">
+          <span class="hero-btn-role">팀원을 구하는 팀 리더</span>
+          <span class="hero-btn-label">모집 공고 등록하기 →</span>
+        </a>
+      </div>
     </section>
 
     <section id="about">
@@ -61,7 +73,7 @@
         </article>
         <article>
           <h3>3. 신뢰할 수 있는 개발자 포트폴리오</h3>
-          <p>GitHub 연동 및 지난 프로젝트 수행 이력을 기반으로 verified된 팀원들의 프로필을 확인할 수 있습니다.</p>
+          <p>GitHub 연동 및 지난 프로젝트 수행 이력을 기반으로 검증된 팀원들의 프로필을 확인할 수 있습니다.</p>
         </article>
       </div>
     </section>
@@ -519,7 +531,7 @@
         <p id="recruit-status" class="submit-status hidden" role="status"></p>
 
         <div class="step-actions split">
-          <button type="button" id="btn-recruit-reset" class="btn secondary-btn">다시 작성</button>
+          <button type="button" id="btn-recruit-reset" class="btn secondary-btn" aria-haspopup="dialog">입력 내용 지우기</button>
           <button type="submit" id="btn-recruit-submit" class="btn primary-btn">모집 공고 등록하기</button>
         </div>
       </form>
@@ -635,6 +647,24 @@
       <div class="modal-footer">
         <button type="button" class="btn secondary-btn" data-modal-close data-modal-initial>취소</button>
         <button type="button" id="btn-clear-confirm" class="btn danger-btn">공고 모두 삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 기말: 모달 3 - 작성 중인 공고 지우기 확인 (12주차 모달 컴포넌트 재사용) -->
+  <div id="modal-reset" class="modal" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-dialog modal-small" role="alertdialog" aria-modal="true" aria-labelledby="modal-reset-title" aria-describedby="modal-reset-desc">
+      <div class="modal-header">
+        <h2 id="modal-reset-title" class="modal-title"><span aria-hidden="true">⚠️ </span>작성 중인 공고 내용을 지울까요?</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="지우기 확인 창 닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-reset-desc" class="modal-text">입력한 <strong id="modal-reset-count">0개</strong> 항목과 임시 저장된 내용이 모두 지워지며 되돌릴 수 없습니다.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn secondary-btn" data-modal-close data-modal-initial>계속 작성하기</button>
+        <button type="button" id="btn-reset-confirm" class="btn danger-btn">모두 지우기</button>
       </div>
     </div>
   </div>

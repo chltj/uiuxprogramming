@@ -1360,7 +1360,33 @@ document.addEventListener('DOMContentLoaded', function () {
     recruitFields.title.input.focus();
   }
 
-  btnRecruitReset.addEventListener('click', restartRecruitDraft);
+  // 기말: 실수로 누르면 작성 내용이 모두 사라지므로, 입력한 내용이 있으면 확인 창을 먼저 띄움
+  const modalReset = document.getElementById('modal-reset');
+
+  function countFilledRecruitFields() {
+    return Object.keys(recruitFields).filter(name => {
+      if (!isFieldActive(name)) return false;
+      const value = getFieldValue(name);
+      return Array.isArray(value) ? value.length > 0 : value !== '';
+    }).length;
+  }
+
+  function requestRecruitRestart(trigger) {
+    const filled = countFilledRecruitFields();
+    if (filled === 0) {
+      restartRecruitDraft();
+      return;
+    }
+    document.getElementById('modal-reset-count').textContent = `${filled}개`;
+    openModal(modalReset, trigger);
+  }
+
+  document.getElementById('btn-reset-confirm').addEventListener('click', function () {
+    closeModal(null);
+    restartRecruitDraft();
+  });
+
+  btnRecruitReset.addEventListener('click', () => requestRecruitRestart(btnRecruitReset));
 
   btnRecruitNew.addEventListener('click', function () {
     resetRecruitForm();
@@ -1506,7 +1532,9 @@ document.addEventListener('DOMContentLoaded', function () {
   recruitForm.addEventListener('input', saveRecruitDraft);
   recruitForm.addEventListener('change', saveRecruitDraft);
 
-  document.getElementById('btn-recruit-draft-reset').addEventListener('click', restartRecruitDraft);
+  document.getElementById('btn-recruit-draft-reset').addEventListener('click', function () {
+    requestRecruitRestart(this);
+  });
   document.getElementById('btn-recruit-draft-hide').addEventListener('click', function () {
     recruitDraftNotice.hidden = true;
     recruitFields.title.input.focus();
