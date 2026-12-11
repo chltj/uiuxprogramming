@@ -433,6 +433,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 추천 프로젝트 / 참여 요청 상태도 함께 초기화
     flowState.submitted = false;
+    clearApplication(); // 기말: 보관해 둔 접수 결과·참여 요청도 정리
     resetRecommend();
     markInvalid([flowPosition, flowCategory, flowName, flowEmail], []);
 
@@ -661,6 +662,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function renderRequests() {
+    saveApplication(); // 기말: 요청을 보내거나 취소할 때마다 보관
     const requests = recommendState.requests;
     requestTotal.textContent = `${requests.length} / ${MAX_REQUESTS}`;
     requestTotal.classList.toggle('full', requests.length >= MAX_REQUESTS);
@@ -820,6 +822,7 @@ document.addEventListener('DOMContentLoaded', function () {
     errorRequest.classList.remove('show');
     hideNotice();
 
+    renderRequests(); // 목록 화면도 비움 (보관 데이터는 resetFlow에서 삭제)
     recommendContent.classList.add('hidden');
     recommendLocked.classList.remove('hidden');
   }
@@ -913,6 +916,75 @@ document.addEventListener('DOMContentLoaded', function () {
     recNotice.scrollIntoView({ behavior: 'smooth', block: 'center' });
     recNotice.focus({ preventScroll: true });
   });
+
+
+  // =========================================================
+  // 기말: 접수 완료한 매칭 신청과 참여 요청 보관
+  //  - 14주차까지는 메모리에만 있어 새로고침하면 1단계로 돌아가고
+  //    추천 영역이 다시 잠기며 보낸 참여 요청도 사라졌음
+  //  - 최종 접수는 '저장 완료'이므로 모집 공고처럼 localStorage에 보관
+  // =========================================================
+  const APPLICATION_KEY = 'devbridge-matching-application';
+
+  function saveApplication() {
+    if (!flowState.submitted) return;
+    try {
+      localStorage.setItem(APPLICATION_KEY, JSON.stringify({
+        position: flowState.position,
+        category: flowState.category,
+        name: flowState.name,
+        email: flowState.email,
+        receipt: receiptId.textContent,
+        requests: recommendState.requests.map(req => ({ projectId: req.projectId, hours: req.hours, message: req.message }))
+      }));
+    } catch (e) { /* 저장 공간을 쓸 수 없으면 이번 화면에서만 유지 */ }
+  }
+
+  function clearApplication() {
+    try {
+      localStorage.removeItem(APPLICATION_KEY);
+    } catch (e) { /* 저장소 접근 불가 시 무시 */ }
+  }
+
+  function restoreApplication() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(APPLICATION_KEY));
+    } catch (e) {
+      saved = null; // 손상된 값은 복구하지 않음
+    }
+    if (!saved || !saved.position || !saved.category || !saved.name || !emailRegex.test(saved.email || '')) return;
+
+    flowState.position = saved.position;
+    flowState.category = saved.category;
+    flowState.name = saved.name;
+    flowState.email = saved.email;
+    flowPosition.value = saved.position;
+    flowCategory.value = saved.category;
+    flowName.value = saved.name;
+    flowEmail.value = saved.email;
+    completeName.textContent = saved.name;
+    completeEmail.textContent = saved.email;
+    receiptId.textContent = saved.receipt || '';
+
+    // 지금도 있는 프로젝트에 보낸 요청만 최대 개수까지 복구
+    recommendState.requests = (Array.isArray(saved.requests) ? saved.requests : [])
+      .map(req => {
+        const project = projects.find(p => p.id === req.projectId);
+        return project ? { projectId: project.id, title: project.title, hours: req.hours, message: req.message, confirming: false } : null;
+      })
+      .filter(Boolean)
+      .slice(0, MAX_REQUESTS);
+
+    flowState.submitted = true;
+    goToStep(4, { restore: true });
+    unlockRecommend();
+    clearDraft(FLOW_DRAFT_KEY);
+    flowDraftNotice.hidden = true;
+    setDraftStatus(flowDraftStatus, `✓ 접수 번호 ${saved.receipt || ''}(으)로 신청이 접수된 상태입니다. 새로 신청하려면 [처음부터 다시 신청하기]를 누르세요.`);
+  }
+
+  restoreApplication();
 
 
   // =========================================================
