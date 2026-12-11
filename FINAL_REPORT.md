@@ -87,5 +87,5 @@
 - 최종 점검표 링크: https://github.com/chltj/uiuxprogramming/blob/master/FINAL_CHECKLIST.md
 - 대표 화면 또는 시연 링크: https://chltj.github.io/uiuxprogramming/ (대표 화면: https://github.com/chltj/uiuxprogramming/blob/master/docs/final/after-refresh-kept.png)
 - 이미지·아이콘 등 사용 자료 출처
-  - 서비스 소개 이미지 assets/images/devbridge image.jpg: (출처 작성)
+  - 서비스 소개 이미지 assets/images/devbridge image.jpg: 생성형 AI(ChatGPT)로 직접 생성
   - 아이콘은 이미지 파일 없이 유니코드 기호(✓ ⚠️ 💾 🔒 등)만 사용했습니다.
